@@ -1,0 +1,48 @@
+name: Fork Build
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The upstream repository distributes its builds via the nightly release.
+    if: github.repository != 'WhiteMagic/JoystickGremlin'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: pyproject.toml
+
+      - name: Install Poetry
+        uses: abatilo/actions-poetry@v2
+        with:
+          poetry-version: "2.3.2"
+
+      - name: Verify poetry.lock matches pyproject.toml
+        run: poetry check --lock
+
+      - name: Install dependencies
+        run: poetry install
+
+      - name: Build executable
+        run: poetry run pyinstaller -y --clean joystick_gremlin.spec
+
+      - name: Upload build
+        uses: actions/upload-artifact@v6
+        with:
+          name: joystick_gremlin_${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
